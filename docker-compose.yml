@@ -1,0 +1,42 @@
+services:
+  # ---- MongoDB ----
+  mongo:
+    image: mongo:7
+    container_name: petfood-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  # ---- Django Backend ----
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: petfood-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    depends_on:
+      - mongo
+    environment:
+      - MONGO_HOST=mongodb://mongo:27017/
+      - DJANGO_SETTINGS_MODULE=PetFood.settings
+
+  # ---- Next.js Frontend ----
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: petfood-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000/api
+
+volumes:
+  mongo_data:
