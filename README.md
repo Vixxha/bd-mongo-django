@@ -69,6 +69,59 @@ erDiagram
 
 ---
 
+## Modelo de Arquitectura de Vistas 4+1
+
+Para describir la arquitectura de este sistema de manera integral, se utiliza el Modelo de Vistas 4+1. Este modelo permite visualizar la estructura desde multiples perspectivas independientes de los stakeholders.
+
+```mermaid
+graph TD
+    Scenarios["Vistas de Escenarios (Casos de Uso)"]
+    Logical["Vista Logica (Modelos y Logica de Negocio)"]
+    Process["Vista de Procesos (Comunicacion API y Flujo de Trabajo)"]
+    Development["Vista de Desarrollo (Estructura de Carpetas y Modulos)"]
+    Physical["Vista de Despliegue (Topologia de Contenedores y Puertos)"]
+    
+    Logical -.-> Scenarios
+    Process -.-> Scenarios
+    Development -.-> Scenarios
+    Physical -.-> Scenarios
+    
+    Logical <--> Development
+    Process <--> Physical
+```
+
+### 1. Vista Logica (Logical View)
+Representa la funcionalidad que el sistema proporciona a los usuarios finales. Se enfoca en las entidades del negocio, sus relaciones y las validaciones de datos:
+* **Componentes clave:** Clases de modelos de Django (`Marca`, `Producto`, `Resenia`, `Pedido`) localizados en `productos/models.py`.
+* **Manejo de MongoDB:** La clase `Resenia` hereda de `EmbeddedModel` para representarse directamente dentro de la entidad `Producto` en lugar de residir en una coleccion independiente, optimizando los tiempos de respuesta del catalogo.
+* **Logica de Negocio:** Validacion de stock en tiempo real dentro del modelo `Pedido` al momento de su confirmacion para evitar inconsistencias logicas.
+
+### 2. Vista de Procesos (Process View)
+Describe la interaccion dinamica del sistema en tiempo de ejecucion, la comunicacion entre componentes y la persistencia de datos:
+* **Flujo de Peticiones:** El navegador del cliente interactua con el frontend Next.js. Este realiza llamadas asincronas JSON a la API REST expuesta por Django a traves de los endpoints `/api/productos/`, `/api/marcas/` y `/api/pedidos/`.
+* **Procesamiento de peticiones:** Django recibe las peticiones HTTP, ejecuta el flujo de middleware (como CORS headers), valida el payload JSON mediante formularios tradicionales (`ProductoForm`, `PedidoForm`), interactua con la base de datos de MongoDB a traves de su driver nativo de Python, y retorna una respuesta JSON estructurada.
+
+### 3. Vista de Desarrollo (Development View)
+Muestra la organizacion fisica y modular de los archivos de codigo del proyecto desde la perspectiva del programador:
+* **Estructura del Proyecto:**
+  * **`/PetFood`:** Directorio del proyecto principal de Django conteniendo archivos globales como `settings.py` y `urls.py`.
+  * **`/productos`:** Aplicacion de Django encapsulando los modelos, formularios, vistas del API y scripts de carga de datos iniciales.
+  * **`/frontend`:** Proyecto independiente de Next.js desarrollado con React y TypeScript, conteniendo los componentes de la interfaz de usuario.
+  * **`/mongo_migrations`:** Migraciones especificas generadas para asegurar la creacion de indices y colecciones dentro de la base de datos no relacional.
+
+### 4. Vista de Despliegue / Fisica (Physical View)
+Define la topologia fisica sobre la cual se ejecuta el sistema, detallando el hardware, servidores, contenedores y la red:
+* **Entorno Dockerizado:** Orquestacion automatizada mediante Docker Compose:
+  * **Servicio `mongo`:** Imagen oficial de MongoDB corriendo en el puerto `27017` con un volumen local persistente (`mongo_data`).
+  * **Servicio `backend`:** Contenedor Python 3.12 que ejecuta el servidor web de desarrollo de Django en el puerto `8000`. Se comunica internamente con el servicio `mongo` a traves de la variable de entorno `MONGO_HOST`.
+  * **Servicio `frontend`:** Contenedor Node.js que ejecuta la aplicacion Next.js expuesta en el puerto `3000`.
+
+### 5. Vista de Escenarios / Casos de Uso (+1 View)
+Enlaza las cuatro vistas anteriores validando el diseño a traves de los flujos de interaccion tipicos del usuario:
+* **Flujo de Compra de Alimento:** Un cliente navega por el catalogo de productos (Vista Logica/Desarrollo). Al seleccionar un producto y presionar comprar, se dispara una peticion HTTP al endpoint de pedidos (Vista de Procesos) en el servidor que corre en el contenedor backend (Vista de Despliegue). Este verifica el stock disponible, realiza el descuento correspondiente en la base de datos de MongoDB y devuelve la confirmacion en tiempo real al frontend para refrescar la interfaz del usuario.
+
+---
+
 ## Explicacion del Codigo
 
 A continuacion se detallan los componentes mas importantes del backend y el frontend, junto con fragmentos del codigo fuente.
